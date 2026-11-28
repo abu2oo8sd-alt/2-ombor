@@ -1,39 +1,67 @@
 <!doctype html>
 <html lang="uz">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#101010"><title>AutoCAD Projects</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link rel="stylesheet" href="/app/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b0b0c">
+  <title>AUTOCAD PROJECTS</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="shell">
-    <header class="top"><div class="brand"><span class="mark">A</span><div><b>AUTOCAD PROJECTS</b><small>ARCHITECTURE • DESIGN • 3D</small></div></div><span class="live">● ONLINE</span></header>
-    <section class="hero"><p class="eyebrow">PREMIUM PROJECT STUDIO</p><h1>Loyihangizni<br><em>biz bilan yarating.</em></h1><p class="muted">Arxitektura va chizmachilik xizmatlariga buyurtma bering.</p><div class="hero-line"></div></section>
-    <section class="panel">
-      <div class="section-head"><div><small class="eyebrow">YANGI SO'ROV</small><h2>Buyurtma berish</h2></div><span class="step">01 / 01</span></div>
-      <form id="orderForm">
-        <label>Xizmat turi<select id="service" required><option value="">Tanlang</option><option>Uy loyihasi</option><option>2D chizma (AutoCAD)</option><option>3D model</option><option>Interyer dizayni</option><option>Eksteryer dizayni</option><option>Boshqa xizmat</option></select></label>
-        <label>Buyurtma tavsifi<textarea id="description" rows="4" maxlength="3000" placeholder="Loyihangiz haqida batafsil yozing..." required></textarea></label>
-        <div class="two"><label>Maydon / o'lcham<input id="area" maxlength="120" placeholder="Masalan: 120 m²"></label><label>Byudjet<input id="budget" maxlength="120" placeholder="Kelishiladi"></label></div>
-        <label>Telefon raqami<input id="phone" type="tel" maxlength="30" placeholder="+998 90 123 45 67" required></label>
-        <button id="submitBtn" type="submit"><span>BUYURTMA YUBORISH</span><b>↗</b></button>
-        <p class="hint">Yuborish orqali adminlar siz bilan Telegram yoki telefon orqali bog'lanishiga rozilik bildirasiz.</p>
-      </form>
-      <div id="result" class="result" hidden></div>
-    </section>
-    <section id="adminPanel" class="panel admin-panel" hidden>
-      <div class="section-head"><div><small class="eyebrow">CONTROL CENTER</small><h2>Admin Dashboard</h2></div><span class="step">ADMIN</span></div>
-      <nav class="admin-tabs">
-        <button type="button" data-tab="orders">Buyurtmalar</button>
-        <button type="button" data-tab="projects">Loyihalar</button>
-        <button type="button" data-tab="add">Loyiha qo'shish</button>
-        <button type="button" data-tab="admins" id="adminsTab" hidden>Adminlar</button>
-      </nav>
-      <div id="adminMessage" class="result" hidden></div>
-      <div id="adminContent"><p class="muted">Admin ma'lumotlari yuklanmoqda...</p></div>
-    </section>
-    <footer>© AUTOCAD PROJECTS <span>CRAFTED FOR CREATORS</span></footer>
-  </main>
-  <script src="/app/app.js"></script>
-</body></html>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">A</span><div><b>AUTOCAD</b><small>PROJECTS • STUDIO</small></div></div>
+      <div class="nav-label">ASOSIY</div>
+      <button class="nav active" data-page="home">⌂ <span>Bosh sahifa</span></button>
+      <button class="nav" data-page="catalog">▦ <span>Loyihalar katalogi</span></button>
+      <button class="nav" data-page="orders">▤ <span>Buyurtma berish</span></button>
+      <div class="nav-label">BOSHQARUV</div>
+      <button class="nav" data-page="dashboard">▣ <span>Admin Dashboard</span></button>
+      <button class="nav" data-page="admins">♙ <span>Adminlar</span></button>
+      <div class="sidebar-bottom"><span class="online-dot"></span> Tizim interfeysi demo</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">ARCHITECTURE • DESIGN • 3D</div><h1 id="pageTitle">Loyihangizni biz bilan yarating.</h1></div>
+        <div class="top-actions"><span class="status"><i></i> ONLINE</span><button class="icon-btn" id="fullscreen" title="To‘liq ekran">⛶</button><button class="profile">AN</button></div>
+      </header>
+      <section id="home" class="page show">
+        <div class="hero">
+          <div><div class="eyebrow gold">PREMIUM PROJECT STUDIO</div><h2>G‘oyangizni<br><em>loyihaga aylantiramiz.</em></h2><p>Arxitektura, chizmachilik, interyer va 3D vizualizatsiya xizmatlari.</p><button class="primary" data-go="orders">YANGI BUYURTMA <b>↗</b></button></div>
+          <div class="hero-art"><div class="blueprint">A<span>—</span>P<small>DESIGN<br>YOUR SPACE</small></div></div>
+        </div>
+        <div class="section-head"><div><div class="eyebrow">XIZMATLAR</div><h2>Yo‘nalishlar</h2></div><span class="muted">6 ta asosiy kategoriya</span></div>
+        <div class="category-grid">
+          <article class="category"><b>01</b><span>⌂</span><h3>Bino va inshootlar</h3><p>Uy, ofis, maktab va boshqa binolar</p></article>
+          <article class="category"><b>02</b><span>▤</span><h3>Interyer va mebel</h3><p>Interyer dizayn va mebel chizmalari</p></article>
+          <article class="category"><b>03</b><span>⌁</span><h3>Infratuzilma</h3><p>Yo‘l, ko‘prik va elektr chizmalari</p></article>
+          <article class="category"><b>04</b><span>▧</span><h3>Konstruksiya</h3><p>Fundament va konstruktiv yechimlar</p></article>
+          <article class="category"><b>05</b><span>♧</span><h3>Landshaft va maxsus</h3><p>Landshaft, avtomobil va ferma</p></article>
+          <article class="category"><b>06</b><span>▱</span><h3>Tayyor materiallar</h3><p>Shablonlar, hatch va teksturalar</p></article>
+        </div>
+      </section>
+      <section id="catalog" class="page">
+        <div class="section-head"><div><div class="eyebrow">PORTFOLIO</div><h2>Loyihalar katalogi</h2></div></div>
+        <div class="empty"><div class="empty-icon">▦</div><h3>Loyihalar shu yerda ko‘rinadi</h3><p>Haqiqiy loyihalarni ko‘rsatish uchun Supabase katalogiga ulanish kerak.</p></div>
+      </section>
+      <section id="orders" class="page">
+        <div class="section-head"><div><div class="eyebrow">START A PROJECT</div><h2>Yangi buyurtma</h2></div></div>
+        <div class="form-card"><label>Ismingiz<input placeholder="Ism familiya"></label><label>Telefon raqamingiz<input placeholder="+998 __ ___ __ __"></label><label>Xizmat yo‘nalishi<select><option>Bino va inshootlar</option><option>Interyer va mebel</option><option>Infratuzilma</option><option>Konstruksiya</option><option>Landshaft va maxsus</option><option>Tayyor materiallar</option></select></label><label>Loyiha haqida<textarea rows="4" placeholder="Loyihangiz haqida qisqacha yozing..."></textarea></label><button class="primary" id="sendOrder">SO‘ROV YUBORISH ↗</button><p class="muted small" id="orderNote">Bu demo shakl. Buyurtma backendga yuborilmaydi.</p></div>
+      </section>
+      <section id="dashboard" class="page">
+        <div class="section-head"><div><div class="eyebrow">CONTROL CENTER</div><h2>Admin Dashboard</h2></div><span class="pill">ADMIN PREVIEW</span></div>
+        <div class="stats"><div class="stat"><small>JAMI BUYURTMALAR</small><strong>—</strong><span>Backend ulanmagan</span></div><div class="stat"><small>LOYIHALAR</small><strong>—</strong><span>Backend ulanmagan</span></div><div class="stat"><small>FOYDALANUVCHILAR</small><strong>—</strong><span>Backend ulanmagan</span></div><div class="stat"><small>FAOL ADMINLAR</small><strong>1</strong><span>Demo ma’lumot</span></div></div>
+        <div class="panel"><h3>Tezkor boshqaruv</h3><div class="quick-grid"><button>＋ Loyiha qo‘shish</button><button>▤ Buyurtmalarni ko‘rish</button><button>♙ Adminlarni boshqarish</button><button>⚙ Sozlamalar</button></div><p class="muted small">Admin huquqlarini server tomonda tekshirish va Supabase bilan ulash talab qilinadi.</p></div>
+      </section>
+      <section id="admins" class="page">
+        <div class="section-head"><div><div class="eyebrow">ACCESS MANAGEMENT</div><h2>Adminlar</h2></div><span class="pill">1 TA DEMO ADMIN</span></div>
+        <div class="panel"><div class="admin-row" id="adminToggle"><div class="avatar">AN</div><div class="admin-main"><b>Admin (demo)</b><small>Bosh admin • demo profil</small></div><span class="muted">Batafsil⌄</span></div>
+          <div class="admin-details" id="adminDetails"><div><small>TELEGRAM ID</small><b>Haqiqiy ID backenddan olinadi</b></div><div><small>TELEGRAM USERNAME</small><b>Haqiqiy username backenddan olinadi</b></div><div><small>HUQUQ</small><b>Bosh admin (namuna)</b></div><p class="muted small">Ko‘rsatilgan profil namuna. Haqiqiy admin ID va username uchun bot/Supabase ma’lumotlarini ulash zarur.</p></div>
+        </div>
+      </section>
+      <footer>© 2026 AUTOCAD PROJECTS <span>ARCHITECTURE • DESIGN • 3D</span></footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
