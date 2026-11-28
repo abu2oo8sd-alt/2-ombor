@@ -22,6 +22,17 @@
       </form>
       <div id="result" class="result" hidden></div>
     </section>
+    <section id="adminPanel" class="panel admin-panel" hidden>
+      <div class="section-head"><div><small class="eyebrow">CONTROL CENTER</small><h2>Admin Dashboard</h2></div><span class="step">ADMIN</span></div>
+      <nav class="admin-tabs">
+        <button type="button" data-tab="orders">Buyurtmalar</button>
+        <button type="button" data-tab="projects">Loyihalar</button>
+        <button type="button" data-tab="add">Loyiha qo'shish</button>
+        <button type="button" data-tab="admins" id="adminsTab" hidden>Adminlar</button>
+      </nav>
+      <div id="adminMessage" class="result" hidden></div>
+      <div id="adminContent"><p class="muted">Admin ma'lumotlari yuklanmoqda...</p></div>
+    </section>
     <footer>© AUTOCAD PROJECTS <span>CRAFTED FOR CREATORS</span></footer>
   </main>
   <script src="/app/app.js"></script>

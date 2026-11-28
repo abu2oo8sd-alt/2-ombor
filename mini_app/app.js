@@ -1,24 +1,29 @@
 const tg = window.Telegram?.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
+const initData = tg?.initData || '';
+const headers = {'Content-Type':'application/json','X-Telegram-Init-Data':initData};
 const form = document.getElementById('orderForm');
 const button = document.getElementById('submitBtn');
 const result = document.getElementById('result');
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const payload = {
-    service_type: document.getElementById('service').value,
-    request_text: document.getElementById('description').value.trim() + (document.getElementById('area').value.trim() ? '\nMaydon/o‘lcham: ' + document.getElementById('area').value.trim() : ''),
-    budget: document.getElementById('budget').value.trim(),
-    phone: document.getElementById('phone').value.trim()
-  };
+  const payload = {service_type:document.getElementById('service').value,request_text:document.getElementById('description').value.trim()+(document.getElementById('area').value.trim()?'\nMaydon/o‘lcham: '+document.getElementById('area').value.trim():''),budget:document.getElementById('budget').value.trim(),phone:document.getElementById('phone').value.trim()};
   if (!payload.service_type || !payload.request_text || !payload.phone) return;
-  button.disabled = true; button.querySelector('span').textContent = 'YUBORILMOQDA...'; result.hidden = true;
-  try {
-    const response = await fetch('/api/orders', {method:'POST',headers:{'Content-Type':'application/json','X-Telegram-Init-Data':tg?.initData || ''},body:JSON.stringify(payload)});
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Buyurtmani yuborib bo‘lmadi.');
-    form.hidden = true; result.hidden = false; result.textContent = `Buyurtmangiz qabul qilindi! Buyurtma raqami: #${data.order_id}. Adminlar tez orada siz bilan bog‘lanadi.`;
-    tg?.HapticFeedback?.notificationOccurred('success');
-  } catch (error) { result.hidden = false; result.textContent = error.message; tg?.HapticFeedback?.notificationOccurred('error'); }
-  finally { button.disabled = false; button.querySelector('span').textContent = 'BUYURTMA YUBORISH'; }
+  button.disabled=true; button.querySelector('span').textContent='YUBORILMOQDA...'; result.hidden=true;
+  try { const r=await fetch('/api/orders',{method:'POST',headers,body:JSON.stringify(payload)}); const d=await r.json(); if(!r.ok)throw new Error(d.error||'Buyurtma yuborilmadi.'); form.hidden=true;result.hidden=false;result.textContent=`Buyurtmangiz qabul qilindi! Buyurtma raqami: #${d.order_id}.`;tg?.HapticFeedback?.notificationOccurred('success'); }
+  catch(e){result.hidden=false;result.textContent=e.message;tg?.HapticFeedback?.notificationOccurred('error');}
+  finally{button.disabled=false;button.querySelector('span').textContent='BUYURTMA YUBORISH';}
 });
+
+const adminPanel=document.getElementById('adminPanel'), adminContent=document.getElementById('adminContent'), adminMessage=document.getElementById('adminMessage');
+async function api(url,opts={}){const r=await fetch(url,{...opts,headers:{...headers,...(opts.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||`Xatolik (${r.status})`);return d;}
+function msg(text){adminMessage.hidden=false;adminMessage.textContent=text;}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+async function loadOrders(){const d=await api('/api/admin/orders');adminContent.innerHTML=(d.items||[]).map(o=>`<article class="admin-card"><h3>Buyurtma #${o.id} · ${esc(o.status)}</h3><p><b>Mijoz ID:</b> ${esc(o.telegram_id)}<br><b>Xizmat:</b> ${esc(o.service_type)}<br><b>Telefon:</b> ${esc(o.phone)}<br><b>Byudjet:</b> ${esc(o.budget||'Kelishiladi')}<br><b>Tavsif:</b> ${esc(o.request_text)}</p><div class="actions">${o.status==='new'?`<button class="action-btn" data-order="${o.id}" data-status="taken">Buyurtmani olish</button>`:''}${o.status==='taken'?`<button class="action-btn" data-order="${o.id}" data-status="in_progress">Ish boshlandi</button>`:''}${o.status==='in_progress'?`<button class="action-btn" data-order="${o.id}" data-status="completed">Bajarildi</button>`:''}<button class="action-btn danger" data-order="${o.id}" data-status="cancelled">Bekor qilish</button></div></article>`).join('')||'<p class="muted">Hozircha buyurtmalar yo‘q.</p>';}
+async function loadProjects(){const d=await api('/api/admin/projects');adminContent.innerHTML=(d.items||[]).map(p=>`<article class="admin-card"><h3>#${p.id} · ${esc(p.title)}</h3><p>${esc(p.category)} · ${esc(p.file_format||'Fayl')}<br>${esc(p.description||'Tavsif yo‘q')}<br>Yuklab olish: ${esc(p.download_count)}</p><div class="actions"><button class="action-btn danger" data-delete-project="${p.id}">Loyihani o‘chirish</button></div></article>`).join('')||'<p class="muted">Loyihalar topilmadi.</p>';}
+function addProjectForm(){adminContent.innerHTML=`<form id="addProjectForm" class="admin-form"><label>Loyiha nomi<input name="title" required maxlength="200"></label><label>Kategoriya<select name="category" required><option value="">Kategoriyani tanlang</option><optgroup label="🏠 Bino va inshootlar"><option>🏠 Uy</option><option>🏢 Ofis</option><option>🏫 Maktab va bog‘cha</option><option>🛍 Savdo markazi</option><option>🏗 Boshqa binolar</option><option>☕ Kichik kafelar</option></optgroup><optgroup label="🛋 Interyer va mebel"><option>🛋 Interyer dizayn</option><option>🪑 Mebel chizmalari</option></optgroup><optgroup label="🛣 Infratuzilma"><option>🛣 Yo‘l va ko‘prik</option><option>🚏 Aqlli bekatlar</option><option>⚡ Elektr chizmalari</option></optgroup><optgroup label="🧱 Konstruksiya"><option>🧱 Konstruksiya va fundament</option></optgroup><optgroup label="🌳 Landshaft va maxsus"><option>🌳 Landshaft dizayn</option><option>🚗 Avtomobillar</option><option>🚜 Ferma va chorvachilik loyihalari</option></optgroup><optgroup label="📐 Tayyor materiallar"><option>📐 Tayyor shablonlar</option><option>🎨 Hatch va teksturalar</option></optgroup></select></label><label>Tavsif<textarea name="description" rows="3"></textarea></label><label>Loyiha fayli<input name="file" type="file" required></label><button type="submit">LOYIHANI SAQLASH</button></form>`;document.getElementById('addProjectForm').addEventListener('submit',async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);try{const r=await fetch('/api/admin/projects',{method:'POST',headers:{'X-Telegram-Init-Data':initData},body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error||'Saqlanmadi');msg('Loyiha muvaffaqiyatli qo‘shildi.');await loadProjects();}catch(err){msg(err.message);}});}
+async function loadAdmins(){const d=await api('/api/admin/admins');adminContent.innerHTML=`<form id="adminAddForm" class="admin-form"><label>Yangi admin Telegram ID<input name="telegram_id" type="number" required></label><button type="submit">ADMIN QO‘SHISH</button></form>`+(d.items||[]).map(a=>`<article class="admin-card"><p>Telegram ID: <b>${esc(a.telegram_id)}</b></p><div class="actions"><button class="action-btn danger" data-remove-admin="${a.telegram_id}">Adminni chiqarish</button></div></article>`).join('');document.getElementById('adminAddForm').addEventListener('submit',async e=>{e.preventDefault();try{await api('/api/admin/admins',{method:'POST',body:JSON.stringify({telegram_id:e.currentTarget.telegram_id.value})});msg('Admin qo‘shildi.');await loadAdmins();}catch(err){msg(err.message);}});}
+async function openAdmin(){try{const d=await api('/api/admin/me');adminPanel.hidden=false;document.getElementById('adminsTab').hidden=!d.super_admin;await loadOrders();}catch(e){/* Non-admins simply do not see the dashboard. */}}
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',async()=>{try{const tab=b.dataset.tab;if(tab==='orders')await loadOrders();if(tab==='projects')await loadProjects();if(tab==='add')addProjectForm();if(tab==='admins')await loadAdmins();}catch(e){msg(e.message);}}));
+adminContent.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;try{if(b.dataset.order){await api('/api/admin/orders',{method:'PATCH',body:JSON.stringify({id:b.dataset.order,status:b.dataset.status})});msg('Buyurtma holati yangilandi.');await loadOrders();}if(b.dataset.deleteProject){if(confirm('Ushbu loyihani o‘chirishni tasdiqlaysizmi?')){await api('/api/admin/projects',{method:'DELETE',body:JSON.stringify({id:b.dataset.deleteProject})});msg('Loyiha o‘chirildi.');await loadProjects();}}if(b.dataset.removeAdmin){if(confirm('Adminni chiqarishni tasdiqlaysizmi?')){await api('/api/admin/admins',{method:'DELETE',body:JSON.stringify({telegram_id:b.dataset.removeAdmin})});msg('Admin chiqarildi.');await loadAdmins();}}}catch(err){msg(err.message);}});
+openAdmin();
