@@ -297,6 +297,33 @@ CATEGORY_TO_CANONICAL = {
     for lang in LANGUAGES for i in range(len(CATEGORIES))
 }
 
+# Compact category navigation; canonical database values stay unchanged.
+CATEGORY_GROUPS = {
+    "🏠 Bino va inshootlar": ["🏠 Uy", "🏢 Ofis", "🏫 Maktab va bog‘cha", "🛍 Savdo markazi", "🏗 Boshqa binolar", "☕ Kichik kafelar"],
+    "🛋 Interyer va mebel": ["🛋 Interyer dizayn", "🪑 Mebel chizmalari"],
+    "🛣 Infratuzilma": ["🛣 Yo‘l va ko‘prik", "🚏 Aqlli bekatlar", "⚡ Elektr chizmalari"],
+    "🧱 Konstruksiya": ["🧱 Konstruksiya va fundament"],
+    "🌳 Landshaft va maxsus": ["🌳 Landshaft dizayn", "🚗 Avtomobillar", "🚜 Ferma va chorvachilik loyihalari"],
+    "📐 Tayyor materiallar": ["📐 Tayyor shablonlar", "🎨 Hatch va teksturalar"],
+}
+CATEGORY_GROUP_TRANSLATIONS = {
+    "uz": list(CATEGORY_GROUPS.keys()),
+    "ru": ["🏠 Здания и сооружения", "🛋 Интерьер и мебель", "🛣 Инфраструктура", "🧱 Конструкции", "🌳 Ландшафт и спецпроекты", "📐 Готовые материалы"],
+    "en": ["🏠 Buildings", "🛋 Interior and furniture", "🛣 Infrastructure", "🧱 Structures", "🌳 Landscape and special", "📐 Ready materials"],
+}
+CATEGORY_GROUP_TO_KEY = {
+    CATEGORY_GROUP_TRANSLATIONS[lang][i]: list(CATEGORY_GROUPS.keys())[i]
+    for lang in LANGUAGES for i in range(len(CATEGORY_GROUPS))
+}
+CATEGORY_GROUP_SUBCATEGORY_LABELS = {
+    lang: {
+        CATEGORY_GROUP_TRANSLATIONS[lang][i]: [CATEGORY_TRANSLATIONS[lang][CATEGORIES.index(c)] for c in cats]
+        for i, cats in enumerate(CATEGORY_GROUPS.values())
+    }
+    for lang in LANGUAGES
+}
+CATEGORY_BACK_LABELS = {"uz": "⬅️ Kategoriyalar", "ru": "⬅️ Категории", "en": "⬅️ Categories"}
+
 # =========================================================
 # FSM STATES
 # =========================================================
@@ -482,7 +509,7 @@ def main_keyboard(lang: str, admin: bool = False):
             [KeyboardButton(text=t["contact"])],
             [KeyboardButton(text=t["settings"])],
         ]
-        names = CATEGORY_TRANSLATIONS[lang]
+        names = CATEGORY_GROUP_TRANSLATIONS[lang]
         for i in range(0, len(names), 2):
             row = [KeyboardButton(text=names[i])]
             if i + 1 < len(names):
@@ -503,13 +530,22 @@ def admin_manage_keyboard(lang: str):
     )
 
 def category_keyboard(lang: str):
-    names = CATEGORY_TRANSLATIONS[lang]
+    names = CATEGORY_GROUP_TRANSLATIONS[lang]
     rows = []
     for i in range(0, len(names), 2):
         row = [KeyboardButton(text=names[i])]
         if i + 1 < len(names):
             row.append(KeyboardButton(text=names[i + 1]))
         rows.append(row)
+    rows.append([KeyboardButton(text=T[lang]["cancel"])])
+    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
+
+
+def subcategory_keyboard(group_key: str, lang: str):
+    group_label = CATEGORY_GROUP_TRANSLATIONS[lang][list(CATEGORY_GROUPS).index(group_key)]
+    names = CATEGORY_GROUP_SUBCATEGORY_LABELS[lang][group_label]
+    rows = [[KeyboardButton(text=name)] for name in names]
+    rows.append([KeyboardButton(text=CATEGORY_BACK_LABELS[lang])])
     rows.append([KeyboardButton(text=T[lang]["cancel"])])
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
@@ -633,6 +669,14 @@ async def general_menu_router(message: Message, state: FSMContext):
             await message.answer(tr["enter_remove_admin_id"], reply_markup=flow_keyboard(lang))
         return
 
+    if text in CATEGORY_GROUP_TO_KEY:
+        group_key = CATEGORY_GROUP_TO_KEY[text]
+        await message.answer(text, reply_markup=subcategory_keyboard(group_key, lang))
+        return
+    if text == CATEGORY_BACK_LABELS[lang]:
+        await show_main(message)
+        return
+
     canonical = CATEGORY_TO_CANONICAL.get(text)
     if canonical:
         await send_category_projects(message, canonical, lang)
@@ -668,7 +712,14 @@ async def add_project_category(message: Message, state: FSMContext):
         await state.clear()
         await show_main(message)
         return
-    category = CATEGORY_TO_CANONICAL.get((message.text or "").strip())
+    selected = (message.text or "").strip()
+    if selected in CATEGORY_GROUP_TO_KEY:
+        await message.answer(selected, reply_markup=subcategory_keyboard(CATEGORY_GROUP_TO_KEY[selected], lang))
+        return
+    if selected == CATEGORY_BACK_LABELS[lang]:
+        await message.answer(T[lang]["enter_category"], reply_markup=category_keyboard(lang))
+        return
+    category = CATEGORY_TO_CANONICAL.get(selected)
     if not category:
         await message.answer(T[lang]["invalid_category"], reply_markup=category_keyboard(lang))
         return
