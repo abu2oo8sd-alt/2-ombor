@@ -1,6 +1,11 @@
 import os
 import asyncio
 import logging
+import hashlib
+import hmac
+import json
+import time
+from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, BaseMiddleware
 from aiogram.filters import CommandStart, Command, StateFilter
@@ -9,7 +14,8 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.types import (
     Message, Update, CallbackQuery, ReplyKeyboardMarkup, KeyboardButton,
-    ReplyKeyboardRemove, InlineKeyboardMarkup, InlineKeyboardButton
+    ReplyKeyboardRemove, InlineKeyboardMarkup, InlineKeyboardButton,
+    WebAppInfo, MenuButtonWebApp
 )
 from supabase import create_client
 
@@ -27,6 +33,7 @@ CHANNEL_ID = -1002328943187  # Loyihalar fayllari yuboriladigan kanal
 REQUIRED_CHANNEL = "@producto8"  # Majburiy obuna kanali
 REQUIRED_CHANNEL_URL = "https://t.me/producto8"
 WEBHOOK_PATH = "/telegram-webhook"
+MINI_APP_DIR = Path(__file__).parent / "mini_app"
 
 required = {
     "BOT_TOKEN": TOKEN,
@@ -434,6 +441,10 @@ async def check_subscription_callback(callback: CallbackQuery):
         T[lang]["welcome"],
         reply_markup=language_keyboard(),
     )
+    await callback.message.answer(
+        "🚀 AutoCAD Mini App'ni ochish:",
+        reply_markup=mini_app_keyboard(),
+    )
 
 
 # =========================================================
@@ -445,6 +456,15 @@ def language_keyboard():
         resize_keyboard=True,
         is_persistent=True,
     )
+
+def mini_app_keyboard():
+    return InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(
+            text="🚀 Mini App'ni ochish",
+            web_app=WebAppInfo(url=f"{BASE_URL}/app"),
+        )]
+    ])
+
 
 def main_keyboard(lang: str, admin: bool = False):
     t = T[lang]
@@ -526,6 +546,7 @@ async def start(message: Message, state: FSMContext):
 
     await save_user(message.from_user.id, lang)
     await message.answer(T[lang]["welcome"], reply_markup=language_keyboard())
+    await message.answer("🚀 AutoCAD Mini App'ni ochish:", reply_markup=mini_app_keyboard())
 
 @dp.message(F.text.in_(list(LANGUAGES.values())))
 async def choose_language(message: Message, state: FSMContext):
@@ -538,6 +559,7 @@ async def choose_language(message: Message, state: FSMContext):
         T[lang]["language_saved"] + "\n\n" + prompt,
         reply_markup=main_keyboard(lang, admin),
     )
+    await message.answer("🚀 AutoCAD Mini App'ni ochish:", reply_markup=mini_app_keyboard())
 
 @dp.message(Command("cancel"))
 async def cancel_command(message: Message, state: FSMContext):
@@ -959,6 +981,243 @@ async def remove_admin(message: Message, state: FSMContext):
         await message.answer(T[lang]["error"])
 
 # =========================================================
+# TELEGRAM MINI APP — ORDER API
+# =========================================================
+def validate_telegram_init_data(init_data: str):
+    """Validate Telegram Web App initData. Never trust client-supplied user IDs."""
+    if not init_data:
+        return None
+    try:
+        from urllib.parse import parse_qsl
+        pairs = dict(parse_qsl(init_data, keep_blank_values=True))
+        received_hash = pairs.pop("hash", None)
+        if not received_hash:
+            return None
+        auth_date = int(pairs.get("auth_date", "0"))
+        if abs(time.time() - auth_date) > 86400:
+            return None
+        data_check_string = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
+        secret_key = hmac.new(b"WebAppData", TOKEN.encode(), hashlib.sha256).digest()
+        calculated = hmac.new(secret_key, data_check_string.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(calculated, received_hash):
+            return None
+        user = json.loads(pairs.get("user", "{}"))
+        return user if isinstance(user, dict) and user.get("id") else None
+    except Exception:
+        logger.exception("Invalid Telegram Mini App initData")
+        return None
+
+
+async def mini_app_user(request):
+    raw = request.headers.get("X-Telegram-Init-Data", "")
+    user = validate_telegram_init_data(raw)
+    if not user:
+        raise web.HTTPUnauthorized(text=json.dumps({"error": "Telegram orqali oching va qayta urinib ko'ring."}), content_type="application/json")
+    return user
+
+
+async def get_order_admin_ids():
+    ids = {SUPER_ADMIN_ID}
+    try:
+        result = await db(supabase.table("bot_admins").select("telegram_id"))
+        ids.update(int(row["telegram_id"]) for row in (result.data or []))
+    except Exception:
+        logger.exception("Could not load order admins from bot_admins")
+    return ids
+
+
+async def create_order_api(request):
+    user = await mini_app_user(request)
+    try:
+        body = await request.json()
+        service_type = str(body.get("service_type", "")).strip()[:120]
+        request_text = str(body.get("request_text", "")).strip()[:3000]
+        phone = str(body.get("phone", "")).strip()[:30]
+        budget = str(body.get("budget", "")).strip()[:120]
+        if not service_type or not request_text or not phone:
+            return web.json_response({"error": "Xizmat turi, tavsif va telefon raqamini to'ldiring."}, status=400)
+        user_id = int(user["id"])
+        row = {
+            "telegram_id": user_id,
+            "request_text": request_text,
+            "status": "new",
+            "service_type": service_type,
+            "phone": phone,
+            "budget": budget or None,
+        }
+        created = await db(supabase.table("project_requests").insert(row))
+        if not created.data:
+            raise RuntimeError("Supabase did not return created order")
+        order = created.data[0]
+        order_id = order["id"]
+        full_name = " ".join(x for x in [user.get("first_name"), user.get("last_name")] if x) or "Telegram foydalanuvchisi"
+        username = f"@{user['username']}" if user.get("username") else "Username yo'q"
+        admin_text = (
+            f"🆕 YANGI BUYURTMA #{order_id}\n\n"
+            f"👤 Mijoz: {full_name}\n🆔 Telegram ID: {user_id}\n"
+            f"🔗 {username}\n📞 Telefon: {phone}\n"
+            f"🛠 Xizmat: {service_type}\n💰 Byudjet: {budget or 'Kelishiladi'}\n\n"
+            f"📝 Tavsif:\n{request_text}"
+        )
+        keyboard = InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="🤝 Buyurtmani olish", callback_data=f"order_claim:{order_id}")
+        ]])
+        for admin_id in await get_order_admin_ids():
+            try:
+                await bot.send_message(admin_id, admin_text, reply_markup=keyboard)
+            except Exception:
+                logger.warning("Could not notify order admin %s", admin_id)
+        return web.json_response({"ok": True, "order_id": order_id})
+    except Exception:
+        logger.exception("Order creation failed")
+        return web.json_response({"error": "Buyurtmani saqlashda xatolik. Keyinroq urinib ko'ring."}, status=500)
+
+
+@dp.callback_query(F.data.startswith("order_claim:"))
+async def claim_order_callback(callback: CallbackQuery):
+    admin_id = callback.from_user.id
+    if not await is_order_admin(admin_id):
+        await callback.answer("Bu amal faqat adminlar uchun.", show_alert=True)
+        return
+    try:
+        order_id = int(callback.data.split(":", 1)[1])
+        # Conditional update is atomic: only one admin can change a new order.
+        result = await db(
+            supabase.table("project_requests").update({
+                "status": "taken", "assigned_admin_id": admin_id
+            }).eq("id", order_id).eq("status", "new").is_("assigned_admin_id", "null").select("id")
+        )
+        if not result.data:
+            await callback.answer("Bu buyurtma allaqachon olingan yoki mavjud emas.", show_alert=True)
+            return
+        await callback.message.edit_reply_markup(reply_markup=None)
+        await callback.message.answer(f"✅ Admin {admin_id} buyurtma #{order_id} ni qabul qildi.")
+        await callback.answer("Buyurtma sizga biriktirildi!")
+        try:
+            order_result = await db(supabase.table("project_requests").select("telegram_id").eq("id", order_id).limit(1))
+            if order_result.data:
+                await bot.send_message(int(order_result.data[0]["telegram_id"]), f"✅ Buyurtmangiz #{order_id} admin tomonidan qabul qilindi. Siz bilan Telegram yoki telefon orqali bog'lanishadi.")
+        except Exception:
+            logger.exception("Could not notify customer about claimed order")
+    except Exception:
+        logger.exception("Order claim failed")
+        await callback.answer("Xatolik yuz berdi. Qayta urinib ko'ring.", show_alert=True)
+
+
+async def is_order_admin(user_id: int) -> bool:
+    if user_id == SUPER_ADMIN_ID:
+        return True
+    try:
+        result = await db(supabase.table("bot_admins").select("telegram_id").eq("telegram_id", user_id).limit(1))
+        return bool(result.data)
+    except Exception:
+        logger.exception("Order admin check failed")
+        return False
+
+
+# =========================================================
+# MINI APP — ADMIN DASHBOARD API
+# =========================================================
+async def require_mini_admin(request):
+    user = await mini_app_user(request)
+    user_id = int(user["id"])
+    if not await is_admin(user_id):
+        raise web.HTTPForbidden(text=json.dumps({"error": "Admin huquqi talab qilinadi."}), content_type="application/json")
+    return user
+
+async def admin_dashboard_api(request):
+    user = await require_mini_admin(request)
+    return web.json_response({"ok": True, "super_admin": int(user["id"]) == SUPER_ADMIN_ID})
+
+async def admin_projects_api(request):
+    await require_mini_admin(request)
+    if request.method == "GET":
+        result = await db(supabase.table("projects").select("id,title,category,description,created_at,download_count,file_format").order("created_at", desc=True).limit(100))
+        return web.json_response({"items": result.data or []})
+    if request.method == "POST":
+        reader = await request.multipart()
+        fields = {}
+        uploaded = None
+        filename = "project-file"
+        while True:
+            part = await reader.next()
+            if part is None:
+                break
+            if part.name == "file":
+                filename = part.filename or filename
+                uploaded = await part.read(decode=False)
+            else:
+                fields[part.name] = (await part.text()).strip()
+        title = fields.get("title", "")[:200]
+        category = fields.get("category", "")[:120]
+        description = fields.get("description", "")[:3000]
+        if not title or not category or not uploaded:
+            return web.json_response({"error": "Loyiha nomi, kategoriya va fayl majburiy."}, status=400)
+        from aiogram.types import BufferedInputFile
+        sent = await bot.send_document(CHANNEL_ID, BufferedInputFile(uploaded, filename=filename), caption=f"📐 {title}\n📂 {category}\n{description}")
+        file_id = sent.document.file_id
+        ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+        result = await db(supabase.table("projects").insert({"title": title, "category": category, "description": description or None, "telegram_file_id": file_id, "file_format": ext or None}).select("id,title,category"))
+        return web.json_response({"ok": True, "project": (result.data or [None])[0]})
+    if request.method == "DELETE":
+        body = await request.json()
+        project_id = int(body.get("id", 0))
+        if not project_id:
+            return web.json_response({"error": "Loyiha ID noto'g'ri."}, status=400)
+        await db(supabase.table("projects").delete().eq("id", project_id))
+        return web.json_response({"ok": True})
+
+async def admin_orders_api(request):
+    await require_mini_admin(request)
+    if request.method == "GET":
+        result = await db(supabase.table("project_requests").select("*").order("created_at", desc=True).limit(100))
+        return web.json_response({"items": result.data or []})
+    body = await request.json()
+    order_id = int(body.get("id", 0))
+    status = str(body.get("status", ""))
+    allowed = {"taken", "in_progress", "completed", "cancelled", "new"}
+    if not order_id or status not in allowed:
+        return web.json_response({"error": "Buyurtma yoki holat noto'g'ri."}, status=400)
+    user = await mini_app_user(request)
+    uid = int(user["id"])
+    update = {"status": status, "updated_at": "now()"}
+    if status == "taken":
+        update["assigned_admin_id"] = uid
+        # Claim only if not yet assigned; avoids two admins taking the same order.
+        changed = await db(supabase.table("project_requests").update({"status": "taken", "assigned_admin_id": uid}).eq("id", order_id).eq("status", "new").is_("assigned_admin_id", "null").select("id,telegram_id"))
+        if not changed.data:
+            return web.json_response({"error": "Buyurtma allaqachon olingan yoki mavjud emas."}, status=409)
+        customer_id = int(changed.data[0]["telegram_id"])
+        try:
+            await bot.send_message(customer_id, f"✅ Buyurtmangiz #{order_id} admin tomonidan qabul qilindi. Siz bilan Telegram yoki telefon orqali bog'lanishadi.")
+        except Exception:
+            logger.warning("Could not notify customer for order %s", order_id)
+        return web.json_response({"ok": True})
+    q = supabase.table("project_requests").update({"status": status}).eq("id", order_id)
+    if status != "new":
+        q = q.eq("assigned_admin_id", uid)
+    await db(q)
+    return web.json_response({"ok": True})
+
+async def admin_admins_api(request):
+    user = await require_mini_admin(request)
+    if int(user["id"]) != SUPER_ADMIN_ID:
+        raise web.HTTPForbidden(text=json.dumps({"error": "Faqat bosh admin."}), content_type="application/json")
+    if request.method == "GET":
+        result = await db(supabase.table("bot_admins").select("telegram_id,created_at").order("created_at"))
+        return web.json_response({"items": result.data or []})
+    body = await request.json()
+    target = int(body.get("telegram_id", 0))
+    if not target or target == SUPER_ADMIN_ID:
+        return web.json_response({"error": "Telegram ID noto'g'ri."}, status=400)
+    if request.method == "POST":
+        await db(supabase.table("bot_admins").upsert({"telegram_id": target}))
+    else:
+        await db(supabase.table("bot_admins").delete().eq("telegram_id", target))
+    return web.json_response({"ok": True})
+
+
+# =========================================================
 # WEBHOOK / SERVER
 # =========================================================
 async def handle_webhook(request: web.Request):
@@ -980,6 +1239,10 @@ async def on_startup(app: web.Application):
         secret_token=WEBHOOK_SECRET,
     )
     logger.info("Telegram webhook configured")
+    try:
+        await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="AutoCAD App", web_app=WebAppInfo(url=f"{BASE_URL}/app")))
+    except Exception:
+        logger.exception("Could not configure Telegram Mini App menu button")
 
 async def on_shutdown(app: web.Application):
     await bot.session.close()
@@ -988,6 +1251,19 @@ async def on_shutdown(app: web.Application):
 app = web.Application()
 app.router.add_get("/", lambda request: web.Response(text="AutoCAD Projects Bot is running"))
 app.router.add_post(WEBHOOK_PATH, handle_webhook)
+app.router.add_get("/app", lambda request: web.FileResponse(MINI_APP_DIR / "index.html"))
+app.router.add_get("/app/style.css", lambda request: web.FileResponse(MINI_APP_DIR / "style.css"))
+app.router.add_get("/app/app.js", lambda request: web.FileResponse(MINI_APP_DIR / "app.js"))
+app.router.add_post("/api/orders", create_order_api)
+app.router.add_get("/api/admin/me", admin_dashboard_api)
+app.router.add_route("GET", "/api/admin/projects", admin_projects_api)
+app.router.add_route("POST", "/api/admin/projects", admin_projects_api)
+app.router.add_route("DELETE", "/api/admin/projects", admin_projects_api)
+app.router.add_route("GET", "/api/admin/orders", admin_orders_api)
+app.router.add_route("PATCH", "/api/admin/orders", admin_orders_api)
+app.router.add_route("GET", "/api/admin/admins", admin_admins_api)
+app.router.add_route("POST", "/api/admin/admins", admin_admins_api)
+app.router.add_route("DELETE", "/api/admin/admins", admin_admins_api)
 app.on_startup.append(on_startup)
 app.on_cleanup.append(on_shutdown)
 
