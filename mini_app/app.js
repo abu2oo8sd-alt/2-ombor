@@ -1,4 +1,14 @@
-const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+const tg=window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+// Keep the layout in sync with Telegram's changing viewport (keyboard/expand).
+function syncTelegramViewport(){
+  const h = tg?.viewportHeight || window.innerHeight;
+  document.documentElement.style.setProperty("--tg-viewport-height", `${h}px`);
+}
+syncTelegramViewport();
+tg?.onEvent?.("viewportChanged", syncTelegramViewport);
+window.addEventListener("resize", syncTelegramViewport, {passive:true});
 const initData=tg?.initData||"";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const categories=[
@@ -61,7 +71,8 @@ function renderProjects(filter=activeFilter){
  const q=($("#searchProjects")?.value||"").toLowerCase();
  const selectedGroup=categories.find(c=>c.id===filter);
  const allowed=selectedGroup?selectedGroup.values:null;
- const list=projects.filter(p=>(filter==="all"|| (allowed&&allowed.includes(p.category)) || (!selectedGroup&&p.category===filter))&&(`${p.title} ${p.category} ${p.description||""}`).toLowerCase().includes(q));
+ const norm = value => String(value ?? "").normalize("NFC").trim();
+ const list=projects.filter(p=>(filter==="all"|| (allowed&&allowed.some(v=>norm(v)===norm(p.category))) || (!selectedGroup&&norm(p.category)===norm(filter)))&&(`${p.title} ${p.category} ${p.description||""}`).toLowerCase().includes(q));
  $("#projectGrid").innerHTML=list.length?list.map(p=>`<article class="project-card"><h3>${esc(p.title)}</h3><div class="meta">${esc(p.category||"")} · ${esc(p.file_format||"FILE").toUpperCase()}</div><p>${esc(p.description||"")}</p><a href="/api/projects/${p.id}/download" target="_blank" rel="noopener">${tr("download")} ↗</a></article>`).join(""):`<div class="empty">${tr("empty")}</div>`;
  $$("#categoryFilters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===filter));
 }
@@ -70,7 +81,51 @@ async function loadCatalog(filter=activeFilter){try{projects=(await api("/api/pr
 function page(id){$$(".page").forEach(p=>p.classList.toggle("show",p.id===id));$$(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===id));const active=$(`[data-page="${id}"] b`);$("#pageTitle").textContent=active?.textContent||({home:tr("home"),catalog:tr("catalog"),orders:tr("newOrder")}[id]||"AUTOCAD PROJECTS");if(id==="catalog")loadCatalog(activeFilter);if(id==="dashboard")loadStats();if(id==="projects")loadAdminProjects();if(id==="manageOrders")loadOrders();if(id==="admins")loadAdmins()}
 $$(".nav").forEach(n=>n.onclick=()=>page(n.dataset.page));$$("[data-go]").forEach(b=>b.onclick=()=>page(b.dataset.go));
 $("#language").onchange=e=>{lang=e.target.value;localStorage.setItem("ap_lang",lang);applyLanguage();page("home")};
-$("#fullscreen").onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{toast("Fullscreen is not available in this view.")}};
+// Telegram Mini App fullscreen: use Telegram's API (not the browser Fullscreen API).
+// Older Telegram clients can only expand the Mini App to its maximum available height.
+const fullscreenButton = $("#fullscreen");
+function updateFullscreenButton(){
+  const active = !!tg?.isFullscreen;
+  fullscreenButton?.classList.toggle("is-fullscreen", active);
+  fullscreenButton?.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+  fullscreenButton?.setAttribute("title", active ? "Exit fullscreen" : "Enter fullscreen");
+}
+fullscreenButton?.addEventListener("click", async (event)=>{
+  event.preventDefault();
+  try {
+    if (tg && typeof tg.requestFullscreen === "function" &&
+        (typeof tg.isVersionAtLeast !== "function" || tg.isVersionAtLeast("8.0"))) {
+      if (tg.isFullscreen && typeof tg.exitFullscreen === "function") {
+        await tg.exitFullscreen();
+      } else {
+        await tg.requestFullscreen();
+      }
+      updateFullscreenButton();
+      return;
+    }
+    // Telegram clients without fullscreen API support: expand as far as allowed.
+    if (tg && typeof tg.expand === "function") {
+      tg.expand();
+      toast("Telegram versiyangiz to‘liq ekran rejimini qo‘llamaydi. Mini App maksimal balandlikka kengaytirildi.");
+      return;
+    }
+    // Browser preview fallback only; Telegram normally uses the API above.
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    else toast("To‘liq ekran rejimi bu oynada qo‘llab-quvvatlanmaydi.");
+  } catch (error) {
+    if (tg && typeof tg.expand === "function") tg.expand();
+    toast("Telegram to‘liq ekran rejimini rad etdi. Telegram ilovasini yangilang.");
+  }
+  updateFullscreenButton();
+});
+tg?.onEvent?.("fullscreenChanged", ()=>{ updateFullscreenButton(); syncTelegramViewport(); });
+tg?.onEvent?.("fullscreenFailed", ()=>{
+  tg?.expand?.();
+  updateFullscreenButton();
+  toast("To‘liq ekran rejimi qurilmangizda qo‘llab-quvvatlanmaydi.");
+});
+updateFullscreenButton();
 $("#searchProjects").oninput=()=>renderProjects(activeFilter);
 $("#orderForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const payload=Object.fromEntries(f.entries());try{await api("/api/orders",{method:"POST",body:JSON.stringify(payload)});$("#orderNote").textContent=tr("sent");e.target.reset();toast(tr("sent"))}catch(err){$("#orderNote").textContent=err.message;toast(err.message)}};
 async function checkAdmin(){try{const d=await api("/api/admin/me");isAdmin=true;isSuper=!!d.super_admin;$("#adminNav").hidden=false;$("#adminsNav").hidden=!isSuper;const u=tg?.initDataUnsafe?.user;$("#userChip").textContent=(u?.first_name||"A").slice(0,2).toUpperCase()}catch{isAdmin=false;$("#adminNav").hidden=true;$("#userChip").textContent="AP"}}

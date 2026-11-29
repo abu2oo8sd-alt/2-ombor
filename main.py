@@ -1288,19 +1288,26 @@ async def on_shutdown(app: web.Application):
 app = web.Application()
 app.router.add_get("/", lambda request: web.Response(text="AutoCAD Projects Bot is running"))
 app.router.add_post(WEBHOOK_PATH, handle_webhook)
-app.router.add_get("/app", lambda request: web.FileResponse(MINI_APP_DIR / "index.html"))
+async def mini_app_index(request):
+    return web.FileResponse(
+        MINI_APP_DIR / "index.html",
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
+    )
+
+app.router.add_get("/app", mini_app_index)
+app.router.add_get("/app/", mini_app_index)
 app.router.add_get(
     "/app/style.css",
     lambda request: web.FileResponse(
         MINI_APP_DIR / "style.css",
-        headers={"Cache-Control": "no-cache"},
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     ),
 )
 app.router.add_get(
     "/app/app.js",
     lambda request: web.FileResponse(
         MINI_APP_DIR / "app.js",
-        headers={"Cache-Control": "no-cache"},
+        headers={"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0", "Pragma": "no-cache"},
     ),
 )
 app.router.add_get("/api/projects", public_projects_api)
