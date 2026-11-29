@@ -1,27 +1,23 @@
-AUTOCAD PROJECTS — updated Mini App package
+AUTOCAD PROJECTS — FIXED MINI APP PACKAGE
 
-Changes:
-- Telegram bot start screen reduced to a single Mini App launch action (channel membership gate remains).
-- Mini App supports Uzbek, Russian and English interface selection.
-- Full-width desktop layout, responsive mobile layout and user-triggered fullscreen.
-- Frontend wired to the existing Telegram initData authenticated order/admin APIs.
-- Public project catalog and file download endpoints added to main.py.
-- Admin navigation is hidden unless Telegram initData validates and backend confirms admin rights.
+Included fixes:
+1. /start clears old persistent Telegram reply keyboards before showing the Mini App launch button.
+2. Legacy Telegram text-menu navigation is disabled; users use the Mini App for navigation.
+3. CSS and JavaScript URLs use cache-busting versions so Telegram WebView requests the updated design.
+4. Asset routes send no-cache headers.
+5. The six main category cards are clickable and open the project catalog filtered to that group.
+6. Category filters match the existing canonical Uzbek category values in the database.
+7. Admin project upload dropdown displays all 17 existing subcategories in the chosen language, while saving the canonical Uzbek category values.
+8. Existing Uzbek, Russian and English UI translations remain.
 
-Render:
-- Bot Web Service root directory: repository root
-- Static Site, if still used: Root Directory mini_app; Publish Directory .
-  Note: this Mini App is served by the bot service at /app and its APIs are same-origin.
-- Keep existing environment variables: BOT_TOKEN, RENDER_EXTERNAL_URL, WEBHOOK_SECRET,
-  SUPABASE_URL, SUPABASE_SECRET_KEY.
-- Do not put secrets in GitHub.
+DEPLOY:
+- Replace the files in the GitHub repository with this archive's contents.
+- Do not replace or delete the .git folder in your local working copy.
+- Push to branch main.
+- Render Web Service `2-ombor` must use the repository root as Root Directory and run main.py.
+- Mini App is served by the bot Web Service at /app. The separate Static Site is not required for this setup.
+- Keep secrets only in Render Environment Variables; never add them to GitHub.
 
-Database note:
-- Existing project_requests and projects tables are expected by main.py.
-- Existing bot_admins and bot_users tables remain in use.
-- Admin list now attempts to retrieve each Telegram profile through the Bot API and displays
-  the username/name when Telegram makes it available, together with the Telegram ID.
-
-Security note:
-- Admin API requests are authenticated using Telegram Web App initData validated server-side.
-- Do not open admin APIs from a normal browser without Telegram initData.
+Telegram:
+- Telegram does not allow a bot to force-open a Web App on /start without a user tap.
+- /start clears the old reply keyboard and displays one Mini App launch button.

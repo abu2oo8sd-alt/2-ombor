@@ -2,13 +2,18 @@ const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
 const initData=tg?.initData||"";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const categories=[
- {id:"building",icon:"⌂",uz:"Bino va inshootlar",ru:"Здания и сооружения",en:"Buildings"},
- {id:"interior",icon:"▤",uz:"Interyer va mebel",ru:"Интерьер и мебель",en:"Interior & furniture"},
- {id:"infra",icon:"⌁",uz:"Infratuzilma",ru:"Инфраструктура",en:"Infrastructure"},
- {id:"structure",icon:"▧",uz:"Konstruksiya",ru:"Конструкции",en:"Structures"},
- {id:"landscape",icon:"♧",uz:"Landshaft va maxsus",ru:"Ландшафт и спецпроекты",en:"Landscape & special"},
- {id:"materials",icon:"▱",uz:"Tayyor materiallar",ru:"Готовые материалы",en:"Ready materials"}
+ {id:"building",icon:"⌂",uz:"Bino va inshootlar",ru:"Здания и сооружения",en:"Buildings",values:["🏠 Uy","🏢 Ofis","🏫 Maktab va bog‘cha","🛍 Savdo markazi","🏗 Boshqa binolar","☕ Kichik kafelar"]},
+ {id:"interior",icon:"▤",uz:"Interyer va mebel",ru:"Интерьер и мебель",en:"Interior & furniture",values:["🛋 Interyer dizayn","🪑 Mebel chizmalari"]},
+ {id:"infra",icon:"⌁",uz:"Infratuzilma",ru:"Инфраструктура",en:"Infrastructure",values:["🛣 Yo‘l va ko‘prik","🚏 Aqlli bekatlar","⚡ Elektr chizmalari"]},
+ {id:"structure",icon:"▧",uz:"Konstruksiya",ru:"Конструкции",en:"Structures",values:["🧱 Konstruksiya va fundament"]},
+ {id:"landscape",icon:"♧",uz:"Landshaft va maxsus",ru:"Ландшафт и спецпроекты",en:"Landscape & special",values:["🌳 Landshaft dizayn","🚗 Avtomobillar","🚜 Ferma va chorvachilik loyihalari"]},
+ {id:"materials",icon:"▱",uz:"Tayyor materiallar",ru:"Готовые материалы",en:"Ready materials",values:["📐 Tayyor shablonlar","🎨 Hatch va teksturalar"]}
 ];
+const subcategoryLabels={
+ uz:["🏠 Uy","🏢 Ofis","🛋 Interyer dizayn","🏫 Maktab va bog‘cha","🛍 Savdo markazi","🛣 Yo‘l va ko‘prik","🏗 Boshqa binolar","☕ Kichik kafelar","🚏 Aqlli bekatlar","🚗 Avtomobillar","⚡ Elektr chizmalari","🧱 Konstruksiya va fundament","🪑 Mebel chizmalari","🌳 Landshaft dizayn","📐 Tayyor shablonlar","🎨 Hatch va teksturalar","🚜 Ferma va chorvachilik loyihalari"],
+ ru:["🏠 Дом","🏢 Офис","🛋 Дизайн интерьера","🏫 Школа и детский сад","🛍 Торговый центр","🛣 Дороги и мосты","🏗 Другие здания","☕ Небольшие кафе","🚏 Умные остановки","🚗 Автомобили","⚡ Электрические схемы","🧱 Конструкции и фундамент","🪑 Чертежи мебели","🌳 Ландшафтный дизайн","📐 Готовые шаблоны","🎨 Штриховки и текстуры","🚜 Фермы и животноводство"],
+ en:["🏠 House","🏢 Office","🛋 Interior design","🏫 School and kindergarten","🛍 Shopping mall","🛣 Roads and bridges","🏗 Other buildings","☕ Small cafes","🚏 Smart bus stops","🚗 Vehicles","⚡ Electrical drawings","🧱 Structures and foundations","🪑 Furniture drawings","🌳 Landscape design","📐 Ready templates","🎨 Hatches and textures","🚜 Farm and livestock projects"]
+};
 const dict={
  uz:{navigation:"NAVIGATSIYA",home:"Bosh sahifa",catalog:"Loyihalar katalogi",newOrder:"Buyurtma berish",management:"BOSHQARUV",dashboard:"Admin paneli",manageProjects:"Loyihalarni boshqarish",manageOrders:"Buyurtmalar",admins:"Adminlar",secure:"Xavfsiz ulanish",premium:"PREMIUM PROJECT STUDIO",heroTitle:'G‘oyangizni <em>loyihaga aylantiramiz.</em>',heroText:"Arxitektura, chizmachilik, interyer va 3D vizualizatsiya xizmatlari.",startOrder:"YANGI BUYURTMA ↗",services:"XIZMATLAR",directions:"Yo‘nalishlar",sixCategories:"6 ta asosiy kategoriya",phone:"Telefon raqamingiz",service:"Xizmat yo‘nalishi",budget:"Taxminiy byudjet",description:"Loyiha haqida",sendRequest:"SO‘ROV YUBORISH ↗",projectTitle:"Loyiha nomi",category:"Kategoriya",file:"DWG / PDF / ZIP fayl",upload:"LOYIHANI YUKLASH",addAdmin:"ADMIN QO‘SHISH",loading:"Yuklanmoqda...",search:"Qidirish...",empty:"Hozircha loyihalar yo‘q.",download:"YUKLAB OLISH",sent:"Buyurtmangiz yuborildi!",error:"Xatolik yuz berdi.",noAuth:"Mini App'ni Telegram ichidan oching.",statsOrders:"BUYURTMALAR",statsProjects:"LOYIHALAR",statsUsers:"FOYDALANUVCHILAR",statsAdmins:"ADMINLAR",statusNew:"Yangi",statusTaken:"Qabul qilingan",statusProgress:"Jarayonda",statusDone:"Yakunlangan",take:"Qabul qilish",delete:"O‘chirish",added:"Admin qo‘shildi",adminId:"Telegram ID",noAdmins:"Adminlar topilmadi."},
  ru:{navigation:"НАВИГАЦИЯ",home:"Главная",catalog:"Каталог проектов",newOrder:"Оформить заказ",management:"УПРАВЛЕНИЕ",dashboard:"Панель администратора",manageProjects:"Управление проектами",manageOrders:"Заказы",admins:"Администраторы",secure:"Защищённое соединение",premium:"ПРЕМИАЛЬНАЯ СТУДИЯ ПРОЕКТОВ",heroTitle:'Превращаем <em>идеи в проекты.</em>',heroText:"Архитектура, черчение, интерьер и 3D-визуализация.",startOrder:"НОВЫЙ ЗАКАЗ ↗",services:"УСЛУГИ",directions:"Направления",sixCategories:"6 основных категорий",phone:"Ваш телефон",service:"Тип услуги",budget:"Примерный бюджет",description:"О проекте",sendRequest:"ОТПРАВИТЬ ЗАПРОС ↗",projectTitle:"Название проекта",category:"Категория",file:"Файл DWG / PDF / ZIP",upload:"ЗАГРУЗИТЬ ПРОЕКТ",addAdmin:"ДОБАВИТЬ АДМИНА",loading:"Загрузка...",search:"Поиск...",empty:"Проектов пока нет.",download:"СКАЧАТЬ",sent:"Ваш запрос отправлен!",error:"Произошла ошибка.",noAuth:"Откройте Mini App через Telegram.",statsOrders:"ЗАКАЗЫ",statsProjects:"ПРОЕКТЫ",statsUsers:"ПОЛЬЗОВАТЕЛИ",statsAdmins:"АДМИНЫ",statusNew:"Новый",statusTaken:"Принят",statusProgress:"В работе",statusDone:"Завершён",take:"Принять",delete:"Удалить",added:"Администратор добавлен",adminId:"Telegram ID",noAdmins:"Администраторы не найдены."},
@@ -19,16 +24,54 @@ const tr=k=>dict[lang][k]||dict.uz[k]||k;
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2600)}
 async function api(url,opts={}){const h=new Headers(opts.headers||{});h.set("X-Telegram-Init-Data",initData);if(opts.body&&!(opts.body instanceof FormData))h.set("Content-Type","application/json");const r=await fetch(url,{...opts,headers:h});let d={};try{d=await r.json()}catch{}if(!r.ok)throw Error(d.error||`HTTP ${r.status}`);return d}
 function applyLanguage(){document.documentElement.lang=lang;$("#language").value=lang;$$("[data-i18n]").forEach(e=>{const k=e.dataset.i18n;if(dict[lang][k])e.innerHTML=dict[lang][k]});$("#searchProjects").placeholder=tr("search");renderCategories();renderServiceSelect();renderProjects()}
-function renderCategories(){const g=$("#categoryGrid");g.innerHTML=categories.map((c,i)=>`<article class="category" data-cat="${c.id}"><div class="num">0${i+1}</div><div class="ico">${c.icon}</div><h3>${c[lang]}</h3><p>${c.id==="building"?"Uy, ofis, maktab va boshqa binolar":c.id==="interior"?"Interyer dizayn va mebel chizmalari":c.id==="infra"?"Yo‘l, ko‘prik va elektr chizmalari":c.id==="structure"?"Fundament va konstruktiv yechimlar":c.id==="landscape"?"Landshaft va maxsus loyihalar":"Shablonlar, hatch va teksturalar"}</p></article>`).join("");$("#categoryFilters").innerHTML=`<button class="active" data-filter="all">ALL</button>`+categories.map(c=>`<button data-filter="${c[lang]}">${c[lang]}</button>`).join("");$$("[data-filter]").forEach(b=>b.onclick=()=>{ $$("#categoryFilters button").forEach(x=>x.classList.remove("active"));b.classList.add("active");renderProjects(b.dataset.filter)})}
-function renderServiceSelect(){const opts=categories.map(c=>`<option value="${c[lang]}">${c[lang]}</option>`).join("");$("#serviceSelect").innerHTML=opts;$("#adminCategory").innerHTML=opts}
-function renderProjects(filter="all"){const q=($("#searchProjects")?.value||"").toLowerCase();const list=projects.filter(p=>(filter==="all"||p.category===filter)&&(`${p.title} ${p.category} ${p.description||""}`).toLowerCase().includes(q));$("#projectGrid").innerHTML=list.length?list.map(p=>`<article class="project-card"><h3>${esc(p.title)}</h3><div class="meta">${esc(p.category||"")} · ${esc(p.file_format||"FILE").toUpperCase()}</div><p>${esc(p.description||"")}</p><a href="/api/projects/${p.id}/download" target="_blank" rel="noopener">${tr("download")} ↗</a></article>`).join(""):`<div class="empty">${tr("empty")}</div>`}
+function renderCategories(){
+ const g=$("#categoryGrid");
+ g.innerHTML=categories.map((c,i)=>`<article class="category" data-cat="${c.id}" role="button" tabindex="0" aria-label="${c[lang]}"><div class="num">0${i+1}</div><div class="ico">${c.icon}</div><h3>${c[lang]}</h3><p>${categoryDescription(c.id)}</p><span class="category-link">${lang==="uz"?"Ko‘rish →":lang==="ru"?"Смотреть →":"Explore →"}</span></article>`).join("");
+ $("#categoryFilters").innerHTML=`<button class="active" data-filter="all">${lang==="uz"?"BARCHASI":lang==="ru"?"ВСЕ":"ALL"}</button>`+categories.map(c=>`<button data-filter="${c.id}">${c[lang]}</button>`).join("");
+ $$("[data-filter]").forEach(b=>b.onclick=()=>setCatalogFilter(b.dataset.filter));
+ $$("[data-cat]").forEach(card=>{
+   const open=()=>setCatalogFilter(card.dataset.cat);
+   card.onclick=open;
+   card.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}};
+ });
+}
+function categoryDescription(id){
+ const descriptions={
+  building:{uz:"Uy, ofis, maktab va boshqa binolar",ru:"Дома, офисы, школы и другие здания",en:"Homes, offices, schools and other buildings"},
+  interior:{uz:"Interyer dizayn va mebel chizmalari",ru:"Дизайн интерьера и чертежи мебели",en:"Interior design and furniture drawings"},
+  infra:{uz:"Yo‘l, ko‘prik va elektr chizmalari",ru:"Дороги, мосты и электрические схемы",en:"Roads, bridges and electrical drawings"},
+  structure:{uz:"Fundament va konstruktiv yechimlar",ru:"Фундаменты и конструктивные решения",en:"Foundations and structural solutions"},
+  landscape:{uz:"Landshaft va maxsus loyihalar",ru:"Ландшафтные и специальные проекты",en:"Landscape and special projects"},
+  materials:{uz:"Shablonlar, hatch va teksturalar",ru:"Шаблоны, штриховки и текстуры",en:"Templates, hatches and textures"}
+ };
+ return descriptions[id][lang];
+}
+function setCatalogFilter(filter){
+ activeFilter=filter;
+ page("catalog");
+}
+function renderServiceSelect(){
+ const groupOpts=categories.map(c=>`<option value="${c[lang]}">${c[lang]}</option>`).join("");
+ $("#serviceSelect").innerHTML=groupOpts;
+ $("#adminCategory").innerHTML=subcategoryLabels.uz.map((canonical,i)=>`<option value="${canonical}">${subcategoryLabels[lang][i]}</option>`).join("");
+}
+let activeFilter="all";
+function renderProjects(filter=activeFilter){
+ activeFilter=filter;
+ const q=($("#searchProjects")?.value||"").toLowerCase();
+ const selectedGroup=categories.find(c=>c.id===filter);
+ const allowed=selectedGroup?selectedGroup.values:null;
+ const list=projects.filter(p=>(filter==="all"|| (allowed&&allowed.includes(p.category)) || (!selectedGroup&&p.category===filter))&&(`${p.title} ${p.category} ${p.description||""}`).toLowerCase().includes(q));
+ $("#projectGrid").innerHTML=list.length?list.map(p=>`<article class="project-card"><h3>${esc(p.title)}</h3><div class="meta">${esc(p.category||"")} · ${esc(p.file_format||"FILE").toUpperCase()}</div><p>${esc(p.description||"")}</p><a href="/api/projects/${p.id}/download" target="_blank" rel="noopener">${tr("download")} ↗</a></article>`).join(""):`<div class="empty">${tr("empty")}</div>`;
+ $$("#categoryFilters button").forEach(b=>b.classList.toggle("active",b.dataset.filter===filter));
+}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function loadCatalog(){try{projects=(await api("/api/projects")).items||[];renderProjects();}catch(e){$("#projectGrid").innerHTML=`<div class="empty">${esc(e.message)}</div>`}}
-function page(id){$$(".page").forEach(p=>p.classList.toggle("show",p.id===id));$$(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===id));const active=$(`[data-page="${id}"] b`);$("#pageTitle").textContent=active?.textContent||({home:tr("home"),catalog:tr("catalog"),orders:tr("newOrder")}[id]||"AUTOCAD PROJECTS");if(id==="catalog")loadCatalog();if(id==="dashboard")loadStats();if(id==="projects")loadAdminProjects();if(id==="manageOrders")loadOrders();if(id==="admins")loadAdmins()}
+async function loadCatalog(filter=activeFilter){try{projects=(await api("/api/projects")).items||[];renderProjects(filter);}catch(e){$("#projectGrid").innerHTML=`<div class="empty">${esc(e.message)}</div>`}}
+function page(id){$$(".page").forEach(p=>p.classList.toggle("show",p.id===id));$$(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===id));const active=$(`[data-page="${id}"] b`);$("#pageTitle").textContent=active?.textContent||({home:tr("home"),catalog:tr("catalog"),orders:tr("newOrder")}[id]||"AUTOCAD PROJECTS");if(id==="catalog")loadCatalog(activeFilter);if(id==="dashboard")loadStats();if(id==="projects")loadAdminProjects();if(id==="manageOrders")loadOrders();if(id==="admins")loadAdmins()}
 $$(".nav").forEach(n=>n.onclick=()=>page(n.dataset.page));$$("[data-go]").forEach(b=>b.onclick=()=>page(b.dataset.go));
 $("#language").onchange=e=>{lang=e.target.value;localStorage.setItem("ap_lang",lang);applyLanguage();page("home")};
 $("#fullscreen").onclick=async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen()}catch{toast("Fullscreen is not available in this view.")}};
-$("#searchProjects").oninput=()=>renderProjects();
+$("#searchProjects").oninput=()=>renderProjects(activeFilter);
 $("#orderForm").onsubmit=async e=>{e.preventDefault();const f=new FormData(e.target);const payload=Object.fromEntries(f.entries());try{await api("/api/orders",{method:"POST",body:JSON.stringify(payload)});$("#orderNote").textContent=tr("sent");e.target.reset();toast(tr("sent"))}catch(err){$("#orderNote").textContent=err.message;toast(err.message)}};
 async function checkAdmin(){try{const d=await api("/api/admin/me");isAdmin=true;isSuper=!!d.super_admin;$("#adminNav").hidden=false;$("#adminsNav").hidden=!isSuper;const u=tg?.initDataUnsafe?.user;$("#userChip").textContent=(u?.first_name||"A").slice(0,2).toUpperCase()}catch{isAdmin=false;$("#adminNav").hidden=true;$("#userChip").textContent="AP"}}
 async function loadStats(){try{const [p,o,a]=await Promise.all([api("/api/admin/projects"),api("/api/admin/orders"),isSuper?api("/api/admin/admins"):{items:[]}]);$("#stats").innerHTML=[[tr("statsOrders"),o.items?.length||0],[tr("statsProjects"),p.items?.length||0],[tr("statsUsers"),"—"],[tr("statsAdmins"),(a.items?.length||0)+(isSuper?1:0)]].map(x=>`<div class="stat"><small>${x[0]}</small><strong>${x[1]}</strong></div>`).join("")}catch(e){toast(e.message)}}

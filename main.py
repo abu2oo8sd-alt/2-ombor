@@ -465,6 +465,10 @@ async def check_subscription_callback(callback: CallbackQuery):
 
     await callback.answer(T[lang]["sub_ok"])
     await callback.message.answer(
+        "🚀 AUTOCAD PROJECTS Mini App'ni ochish uchun tugmani bosing:",
+        reply_markup=ReplyKeyboardRemove(),
+    )
+    await callback.message.answer(
         "🚀 AUTOCAD PROJECTS",
         reply_markup=mini_app_keyboard(),
     )
@@ -548,6 +552,12 @@ async def show_main(message: Message):
 async def start(message: Message, state: FSMContext):
     await state.clear()
     lang = await get_language(message.from_user.id)
+    # Always clear stale reply keyboards from earlier bot versions, including
+    # when the user still needs to pass the channel subscription check.
+    await message.answer(
+        "🚀 AUTOCAD PROJECTS",
+        reply_markup=ReplyKeyboardRemove(),
+    )
 
     if not await is_admin(message.from_user.id):
         try:
@@ -559,11 +569,10 @@ async def start(message: Message, state: FSMContext):
             return
 
     await save_user(message.from_user.id, lang)
-    # Telegram security rules require the user to tap a Web App button;
-    # show the launch button immediately as the only /start response.
+    # Telegram requires one explicit tap on the Web App launch button.
     await message.answer(
-        "🚀 AUTOCAD PROJECTS",
-        reply_markup=mini_app_keyboard()
+        "🚀 AUTOCAD PROJECTS Mini App'ni ochish uchun tugmani bosing:",
+        reply_markup=mini_app_keyboard(),
     )
 
 @dp.message(F.text.in_(list(LANGUAGES.values())))
@@ -592,85 +601,10 @@ async def cancel_command(message: Message, state: FSMContext):
 # =========================================================
 @dp.message(StateFilter(None), F.text)
 async def general_menu_router(message: Message, state: FSMContext):
-    user_id = message.from_user.id
-    lang = await get_language(user_id)
-    text = (message.text or "").strip()
-    tr = T[lang]
+    # The Telegram chat is only a Mini App launcher. Ignore legacy menu labels.
+    await show_main(message)
 
-    if text == tr["back"]:
-        await show_main(message)
-        return
-    if text == tr["settings"]:
-        await message.answer(tr["choose_language"], reply_markup=language_keyboard())
-        return
-    if text == tr["search"]:
-        await state.set_state(SearchProject.query)
-        await message.answer(tr["search_prompt"], reply_markup=flow_keyboard(lang))
-        return
-    if text == tr["contact"]:
-        await state.set_state(ContactAdmin.message)
-        await message.answer(tr["contact_prompt"], reply_markup=flow_keyboard(lang))
-        return
 
-    if text == tr["add_project"]:
-        if not await is_admin(user_id):
-            await message.answer(tr["admin_only"])
-            return
-        await state.set_state(AddProject.title)
-        await message.answer(tr["enter_title"], reply_markup=flow_keyboard(lang))
-        return
-    if text == tr["delete_project"]:
-        if not await is_admin(user_id):
-            await message.answer(tr["admin_only"])
-            return
-        await state.set_state(DeleteProject.project_id)
-        await message.answer(tr["enter_project_id"], reply_markup=flow_keyboard(lang))
-        return
-    if text == tr["projects"]:
-        if not await is_admin(user_id):
-            await message.answer(tr["admin_only"])
-            return
-        await show_projects(message, lang)
-        return
-    if text == tr["admins"]:
-        if user_id != SUPER_ADMIN_ID:
-            await message.answer(tr["super_only"])
-            return
-        await message.answer(tr["admins"], reply_markup=admin_manage_keyboard(lang))
-        return
-    if text in (tr["admin_add"], tr["admin_remove"]):
-        if user_id != SUPER_ADMIN_ID:
-            await message.answer(tr["super_only"])
-            return
-        if text == tr["admin_add"]:
-            await state.set_state(AdminManage.add_id)
-            await message.answer(tr["enter_admin_id"], reply_markup=flow_keyboard(lang))
-        else:
-            await state.set_state(AdminManage.remove_id)
-            await message.answer(tr["enter_remove_admin_id"], reply_markup=flow_keyboard(lang))
-        return
-
-    if text in CATEGORY_GROUP_TO_KEY:
-        group_key = CATEGORY_GROUP_TO_KEY[text]
-        await message.answer(text, reply_markup=subcategory_keyboard(group_key, lang))
-        return
-    if text == CATEGORY_BACK_LABELS[lang]:
-        await show_main(message)
-        return
-
-    canonical = CATEGORY_TO_CANONICAL.get(text)
-    if canonical:
-        await send_category_projects(message, canonical, lang)
-        return
-
-    await message.answer(
-        tr["admin_menu"] if await is_admin(user_id) else tr["choose_category"],
-        reply_markup=main_keyboard(lang, await is_admin(user_id)),
-    )
-
-# =========================================================
-# ADD PROJECT FLOW
-# =========================================================
 @dp.message(AddProject.title)
 async def add_project_title(message: Message, state: FSMContext):
     lang = await get_language(message.from_user.id)
@@ -1355,8 +1289,20 @@ app = web.Application()
 app.router.add_get("/", lambda request: web.Response(text="AutoCAD Projects Bot is running"))
 app.router.add_post(WEBHOOK_PATH, handle_webhook)
 app.router.add_get("/app", lambda request: web.FileResponse(MINI_APP_DIR / "index.html"))
-app.router.add_get("/app/style.css", lambda request: web.FileResponse(MINI_APP_DIR / "style.css"))
-app.router.add_get("/app/app.js", lambda request: web.FileResponse(MINI_APP_DIR / "app.js"))
+app.router.add_get(
+    "/app/style.css",
+    lambda request: web.FileResponse(
+        MINI_APP_DIR / "style.css",
+        headers={"Cache-Control": "no-cache"},
+    ),
+)
+app.router.add_get(
+    "/app/app.js",
+    lambda request: web.FileResponse(
+        MINI_APP_DIR / "app.js",
+        headers={"Cache-Control": "no-cache"},
+    ),
+)
 app.router.add_get("/api/projects", public_projects_api)
 app.router.add_get("/api/projects/{project_id}/download", public_project_download_api)
 app.router.add_post("/api/orders", create_order_api)
