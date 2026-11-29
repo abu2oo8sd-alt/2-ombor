@@ -465,11 +465,7 @@ async def check_subscription_callback(callback: CallbackQuery):
 
     await callback.answer(T[lang]["sub_ok"])
     await callback.message.answer(
-        T[lang]["welcome"],
-        reply_markup=language_keyboard(),
-    )
-    await callback.message.answer(
-        "🚀 AutoCAD Mini App'ni ochish:",
+        "🚀 AUTOCAD PROJECTS",
         reply_markup=mini_app_keyboard(),
     )
 
@@ -494,28 +490,9 @@ def mini_app_keyboard():
 
 
 def main_keyboard(lang: str, admin: bool = False):
-    t = T[lang]
-    if admin:
-        # Admin panel: exactly four buttons in the bottom keyboard.
-        rows = [
-            [KeyboardButton(text=t["add_project"])],
-            [KeyboardButton(text=t["delete_project"])],
-            [KeyboardButton(text=t["projects"])],
-            [KeyboardButton(text=t["admins"])],
-        ]
-    else:
-        rows = [
-            [KeyboardButton(text=t["search"])],
-            [KeyboardButton(text=t["contact"])],
-            [KeyboardButton(text=t["settings"])],
-        ]
-        names = CATEGORY_GROUP_TRANSLATIONS[lang]
-        for i in range(0, len(names), 2):
-            row = [KeyboardButton(text=names[i])]
-            if i + 1 < len(names):
-                row.append(KeyboardButton(text=names[i + 1]))
-            rows.append(row)
-    return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True, is_persistent=True)
+    # All navigation and administration now live inside the Mini App.
+    # Remove any legacy Telegram reply keyboard for every user.
+    return ReplyKeyboardRemove()
 
 def admin_manage_keyboard(lang: str):
     t = T[lang]
@@ -557,11 +534,12 @@ def flow_keyboard(lang: str, skip: bool = False):
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 async def show_main(message: Message):
-    user_id = message.from_user.id
-    lang = await get_language(user_id)
-    admin = await is_admin(user_id)
-    prompt = T[lang]["admin_menu"] if admin else T[lang]["choose_category"]
-    await message.answer(prompt, reply_markup=main_keyboard(lang, admin))
+    # The bot is only a launcher; all features are in the Mini App.
+    await message.answer(
+        "🚀 AUTOCAD PROJECTS Mini App'ni oching:",
+        reply_markup=ReplyKeyboardRemove(),
+    )
+    await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
 
 # =========================================================
 # START / LANGUAGE SELECTION
@@ -581,33 +559,33 @@ async def start(message: Message, state: FSMContext):
             return
 
     await save_user(message.from_user.id, lang)
+    # Telegram security rules require the user to tap a Web App button;
+    # show the launch button immediately as the only /start response.
     await message.answer(
-        "🚀 AUTOCAD PROJECTS Mini App'ni ochish uchun quyidagi tugmani bosing.",
-        reply_markup=ReplyKeyboardRemove()
+        "🚀 AUTOCAD PROJECTS",
+        reply_markup=mini_app_keyboard()
     )
-    await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
 
 @dp.message(F.text.in_(list(LANGUAGES.values())))
 async def choose_language(message: Message, state: FSMContext):
     lang = next(code for code, label in LANGUAGES.items() if label == message.text)
     await save_user(message.from_user.id, lang)
     await state.clear()
-    admin = await is_admin(message.from_user.id)
-    prompt = T[lang]["admin_menu"] if admin else T[lang]["choose_category"]
     await message.answer(
-        T[lang]["language_saved"] + "\n\n" + prompt,
-        reply_markup=main_keyboard(lang, admin),
+        T[lang]["language_saved"] + "\n\n🚀 AUTOCAD PROJECTS Mini App'ni oching.",
+        reply_markup=ReplyKeyboardRemove(),
     )
-    await message.answer("🚀 AutoCAD Mini App'ni ochish:", reply_markup=mini_app_keyboard())
+    await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
 
 @dp.message(Command("cancel"))
 async def cancel_command(message: Message, state: FSMContext):
     await state.clear()
     lang = await get_language(message.from_user.id)
     await message.answer(
-        T[lang]["cancelled"],
-        reply_markup=main_keyboard(lang, await is_admin(message.from_user.id)),
+        T[lang]["cancelled"] + "\n🚀 AUTOCAD PROJECTS Mini App'ni oching.",
+        reply_markup=ReplyKeyboardRemove(),
     )
+    await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
 
 # =========================================================
 # GENERAL MENU ROUTER
@@ -994,7 +972,8 @@ async def add_admin(message: Message, state: FSMContext):
             await db(supabase.table("bot_admins").insert({"telegram_id": new_id}))
             await message.answer(T[lang]["admin_added"])
         await state.clear()
-        await message.answer(T[lang]["admin_menu"], reply_markup=main_keyboard(lang, True))
+        await message.answer("Boshqaruv Mini App ichiga ko'chirildi.", reply_markup=ReplyKeyboardRemove())
+        await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
     except Exception:
         logger.exception("Add admin failed")
         await message.answer(T[lang]["error"])
@@ -1029,7 +1008,8 @@ async def remove_admin(message: Message, state: FSMContext):
             await db(supabase.table("bot_admins").delete().eq("telegram_id", target_id))
             await message.answer(T[lang]["admin_removed"])
         await state.clear()
-        await message.answer(T[lang]["admin_menu"], reply_markup=main_keyboard(lang, True))
+        await message.answer("Boshqaruv Mini App ichiga ko'chirildi.", reply_markup=ReplyKeyboardRemove())
+        await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
     except Exception:
         logger.exception("Remove admin failed")
         await message.answer(T[lang]["error"])
