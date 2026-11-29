@@ -581,8 +581,11 @@ async def start(message: Message, state: FSMContext):
             return
 
     await save_user(message.from_user.id, lang)
-    await message.answer(T[lang]["welcome"], reply_markup=language_keyboard())
-    await message.answer("🚀 AutoCAD Mini App'ni ochish:", reply_markup=mini_app_keyboard())
+    await message.answer(
+        "🚀 AUTOCAD PROJECTS Mini App'ni ochish uchun quyidagi tugmani bosing.",
+        reply_markup=ReplyKeyboardRemove()
+    )
+    await message.answer("AUTOCAD PROJECTS", reply_markup=mini_app_keyboard())
 
 @dp.message(F.text.in_(list(LANGUAGES.values())))
 async def choose_language(message: Message, state: FSMContext):
@@ -1166,6 +1169,61 @@ async def is_order_admin(user_id: int) -> bool:
         return False
 
 
+
+# =========================================================
+# MINI APP — PUBLIC PROJECT CATALOG / DOWNLOAD
+# =========================================================
+async def public_projects_api(request):
+    try:
+        result = await db(
+            supabase.table("projects")
+            .select("id,title,category,description,created_at,download_count,file_format")
+            .order("created_at", desc=True).limit(200)
+        )
+        return web.json_response({"items": result.data or []})
+    except Exception:
+        logger.exception("Public project catalog failed")
+        return web.json_response({"error": "Katalogni yuklashda xatolik."}, status=500)
+
+
+async def public_project_download_api(request):
+    try:
+        project_id = int(request.match_info["project_id"])
+        result = await db(
+            supabase.table("projects").select("id,title,telegram_file_id,file_format")
+            .eq("id", project_id).limit(1)
+        )
+        if not result.data:
+            raise web.HTTPNotFound(text="Loyiha topilmadi.")
+        project = result.data[0]
+        file_info = await bot.get_file(project["telegram_file_id"])
+        file_stream = await bot.download_file(file_info.file_path)
+        filename = (project.get("title") or f"project-{project_id}").replace("/", "-")
+        ext = project.get("file_format") or "dwg"
+        response = web.StreamResponse(headers={
+            "Content-Type": "application/octet-stream",
+            "Content-Disposition": f'attachment; filename="{filename}.{ext}"'
+        })
+        await response.prepare(request)
+        while True:
+            chunk = file_stream.read(64 * 1024)
+            if not chunk:
+                break
+            await response.write(chunk)
+        await response.write_eof()
+        try:
+            current = int(project.get("download_count") or 0)
+            await db(supabase.table("projects").update({"download_count": current + 1}).eq("id", project_id))
+        except Exception:
+            logger.warning("Could not increment project download counter")
+        return response
+    except web.HTTPException:
+        raise
+    except Exception:
+        logger.exception("Project download failed")
+        return web.json_response({"error": "Faylni yuklab bo'lmadi."}, status=500)
+
+
 # =========================================================
 # MINI APP — ADMIN DASHBOARD API
 # =========================================================
@@ -1256,7 +1314,21 @@ async def admin_admins_api(request):
         raise web.HTTPForbidden(text=json.dumps({"error": "Faqat bosh admin."}), content_type="application/json")
     if request.method == "GET":
         result = await db(supabase.table("bot_admins").select("telegram_id,created_at").order("created_at"))
-        return web.json_response({"items": result.data or []})
+        rows = result.data or []
+        if not any(int(row.get("telegram_id", 0)) == SUPER_ADMIN_ID for row in rows):
+            rows.insert(0, {"telegram_id": SUPER_ADMIN_ID, "created_at": None, "is_super_admin": True})
+        items = []
+        for row in rows:
+            admin_id = int(row["telegram_id"])
+            item = {**row, "telegram_id": admin_id, "username": None, "first_name": None}
+            try:
+                chat = await bot.get_chat(admin_id)
+                item["username"] = getattr(chat, "username", None)
+                item["first_name"] = getattr(chat, "first_name", None)
+            except Exception:
+                logger.info("Admin profile unavailable for Telegram ID %s", admin_id)
+            items.append(item)
+        return web.json_response({"items": items})
     body = await request.json()
     target = int(body.get("telegram_id", 0))
     if not target or target == SUPER_ADMIN_ID:
@@ -1305,6 +1377,8 @@ app.router.add_post(WEBHOOK_PATH, handle_webhook)
 app.router.add_get("/app", lambda request: web.FileResponse(MINI_APP_DIR / "index.html"))
 app.router.add_get("/app/style.css", lambda request: web.FileResponse(MINI_APP_DIR / "style.css"))
 app.router.add_get("/app/app.js", lambda request: web.FileResponse(MINI_APP_DIR / "app.js"))
+app.router.add_get("/api/projects", public_projects_api)
+app.router.add_get("/api/projects/{project_id}/download", public_project_download_api)
 app.router.add_post("/api/orders", create_order_api)
 app.router.add_get("/api/admin/me", admin_dashboard_api)
 app.router.add_route("GET", "/api/admin/projects", admin_projects_api)
