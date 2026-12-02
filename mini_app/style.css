@@ -187,3 +187,58 @@ img, video, iframe { max-width: 100%; }
   .app-shell { min-height: 100vh; min-height: 100dvh; }
   .main { min-width: 0; }
 }
+
+
+
+/* Premium photographic backgrounds for the six service directions */
+.category {
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 180px;
+  padding: 22px;
+  border-color: rgba(214, 180, 105, .22);
+  background-color: #111;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.025);
+}
+.category::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(7,7,8,.91) 0%, rgba(7,7,8,.70) 48%, rgba(7,7,8,.20) 100%),
+              linear-gradient(0deg, rgba(5,5,6,.78), transparent 72%);
+  transition: background .28s ease, opacity .28s ease;
+}
+.category[data-cat="building"] { background-image: url("assets/building.webp"); }
+.category[data-cat="interior"] { background-image: url("assets/interior.webp"); }
+.category[data-cat="infra"] { background-image: url("assets/infra.webp"); }
+.category[data-cat="structure"] { background-image: url("assets/structure.webp"); }
+.category[data-cat="landscape"] { background-image: url("assets/landscape.webp"); }
+.category[data-cat="materials"] { background-image: url("assets/materials.webp"); }
+.category .num, .category .ico, .category h3, .category p, .category .category-link {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 8px rgba(0,0,0,.75);
+}
+.category .num { color: #e4d1a4; }
+.category .ico { color: #e4c77e; }
+.category p { color: rgba(255,255,255,.78); max-width: 90%; }
+.category .category-link { color: #f0d18a; }
+.category:hover, .category:focus-visible {
+  background-color: #17140e;
+  background-size: 108% auto;
+  border-color: var(--gold);
+  box-shadow: 0 12px 32px rgba(0,0,0,.32), inset 0 0 0 1px rgba(218,184,112,.24);
+  transform: translateY(-4px);
+}
+.category:hover::before, .category:focus-visible::before {
+  background: linear-gradient(90deg, rgba(7,7,8,.88) 0%, rgba(7,7,8,.62) 48%, rgba(7,7,8,.12) 100%),
+              linear-gradient(0deg, rgba(5,5,6,.72), transparent 72%);
+}
+@media (max-width: 720px) {
+  .category { min-height: 148px; padding: 14px 12px; background-position: center; }
+  .category p { max-width: 100%; }
+}
