@@ -1296,6 +1296,25 @@ async def mini_app_index(request):
 
 app.router.add_get("/app", mini_app_index)
 app.router.add_get("/app/", mini_app_index)
+
+# Serve the six premium category background images used by mini_app/style.css.
+async def mini_app_asset(request):
+    filename = request.match_info["filename"]
+    allowed_assets = {
+        "building.webp", "interior.webp", "infra.webp",
+        "structure.webp", "landscape.webp", "materials.webp",
+    }
+    if filename not in allowed_assets:
+        raise web.HTTPNotFound()
+    asset_path = MINI_APP_DIR / "assets" / filename
+    if not asset_path.is_file():
+        raise web.HTTPNotFound()
+    return web.FileResponse(
+        asset_path,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+app.router.add_get("/app/assets/{filename}", mini_app_asset)
 app.router.add_get(
     "/app/style.css",
     lambda request: web.FileResponse(
