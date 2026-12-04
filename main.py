@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 import time
+import uuid
+import mimetypes
 from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, BaseMiddleware
@@ -1000,6 +1002,7 @@ async def create_order_api(request):
         body = await request.json()
         service_type = str(body.get("service_type", "")).strip()[:120]
         request_text = str(body.get("request_text", "")).strip()[:3000]
+        reference_number = str(body.get("reference_number", "")).strip()[:20]
         phone = str(body.get("phone", "")).strip()[:30]
         budget = str(body.get("budget", "")).strip()[:120]
         if not service_type or not request_text or not phone:
@@ -1012,6 +1015,7 @@ async def create_order_api(request):
             "service_type": service_type,
             "phone": phone,
             "budget": budget or None,
+            "reference_number": reference_number or None,
         }
         created = await db(supabase.table("project_requests").insert(row))
         if not created.data:
@@ -1024,7 +1028,8 @@ async def create_order_api(request):
             f"🆕 YANGI BUYURTMA #{order_id}\n\n"
             f"👤 Mijoz: {full_name}\n🆔 Telegram ID: {user_id}\n"
             f"🔗 {username}\n📞 Telefon: {phone}\n"
-            f"🛠 Xizmat: {service_type}\n💰 Byudjet: {budget or 'Kelishiladi'}\n\n"
+            f"🛠 Xizmat: {service_type}\n💰 Byudjet: {budget or 'Kelishiladi'}\n"
+            f"🖼 Namuna raqami: {reference_number or 'Ko‘rsatilmagan'}\n\n"
             f"📝 Tavsif:\n{request_text}"
         )
         keyboard = InlineKeyboardMarkup(inline_keyboard=[[
@@ -1091,13 +1096,28 @@ async def public_projects_api(request):
     try:
         result = await db(
             supabase.table("projects")
-            .select("id,title,category,description,created_at,download_count,file_format")
+            .select("id,title,category,description,created_at,download_count,file_format,preview_image_url,is_completed")
             .order("created_at", desc=True).limit(200)
         )
         return web.json_response({"items": result.data or []})
     except Exception:
         logger.exception("Public project catalog failed")
         return web.json_response({"error": "Katalogni yuklashda xatolik."}, status=500)
+
+
+async def public_portfolio_api(request):
+    try:
+        result = await db(
+            supabase.table("projects")
+            .select("id,title,category,description,preview_image_url,is_completed,created_at")
+            .eq("is_completed", True)
+            .not_.is_("preview_image_url", "null")
+            .order("id", desc=False).limit(100)
+        )
+        return web.json_response({"items": result.data or []})
+    except Exception:
+        logger.exception("Completed portfolio load failed")
+        return web.json_response({"error": "Yakunlangan loyihalarni yuklashda xatolik."}, status=500)
 
 
 async def public_project_download_api(request):
@@ -1155,13 +1175,15 @@ async def admin_dashboard_api(request):
 async def admin_projects_api(request):
     await require_mini_admin(request)
     if request.method == "GET":
-        result = await db(supabase.table("projects").select("id,title,category,description,created_at,download_count,file_format").order("created_at", desc=True).limit(100))
+        result = await db(supabase.table("projects").select("id,title,category,description,created_at,download_count,file_format,preview_image_url,is_completed").order("created_at", desc=True).limit(100))
         return web.json_response({"items": result.data or []})
     if request.method == "POST":
         reader = await request.multipart()
         fields = {}
         uploaded = None
+        preview_uploaded = None
         filename = "project-file"
+        preview_filename = "preview-image"
         while True:
             part = await reader.next()
             if part is None:
@@ -1169,18 +1191,39 @@ async def admin_projects_api(request):
             if part.name == "file":
                 filename = part.filename or filename
                 uploaded = await part.read(decode=False)
+            elif part.name == "preview_image":
+                preview_filename = part.filename or preview_filename
+                preview_uploaded = await part.read(decode=False)
             else:
                 fields[part.name] = (await part.text()).strip()
         title = fields.get("title", "")[:200]
         category = fields.get("category", "")[:120]
         description = fields.get("description", "")[:3000]
+        is_completed = fields.get("is_completed", "false").lower() in {"1", "true", "on", "yes"}
         if not title or not category or not uploaded:
             return web.json_response({"error": "Loyiha nomi, kategoriya va fayl majburiy."}, status=400)
+        if preview_uploaded and len(preview_uploaded) > 8 * 1024 * 1024:
+            return web.json_response({"error": "Rasm hajmi 8 MB dan oshmasin."}, status=400)
+        preview_url = None
+        if preview_uploaded:
+            ext_img = preview_filename.rsplit(".", 1)[-1].lower() if "." in preview_filename else "jpg"
+            if ext_img not in {"jpg", "jpeg", "png", "webp"}:
+                return web.json_response({"error": "Rasm formati JPG, PNG yoki WEBP bo‘lishi kerak."}, status=400)
+            storage_path = f"project-previews/{uuid.uuid4().hex}.{ext_img}"
+            mime = mimetypes.guess_type(preview_filename)[0] or "image/jpeg"
+            supabase.storage.from_("project-previews").upload(
+                storage_path, preview_uploaded, file_options={"content-type": mime, "upsert": "true"}
+            )
+            preview_url = supabase.storage.from_("project-previews").get_public_url(storage_path)
         from aiogram.types import BufferedInputFile
         sent = await bot.send_document(CHANNEL_ID, BufferedInputFile(uploaded, filename=filename), caption=f"📐 {title}\n📂 {category}\n{description}")
         file_id = sent.document.file_id
         ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
-        result = await db(supabase.table("projects").insert({"title": title, "category": category, "description": description or None, "telegram_file_id": file_id, "file_format": ext or None}).select("id,title,category"))
+        result = await db(supabase.table("projects").insert({
+            "title": title, "category": category, "description": description or None,
+            "telegram_file_id": file_id, "file_format": ext or None,
+            "preview_image_url": preview_url, "is_completed": is_completed,
+        }).select("id,title,category,preview_image_url,is_completed"))
         return web.json_response({"ok": True, "project": (result.data or [None])[0]})
     if request.method == "DELETE":
         body = await request.json()
@@ -1330,6 +1373,7 @@ app.router.add_get(
     ),
 )
 app.router.add_get("/api/projects", public_projects_api)
+app.router.add_get("/api/portfolio", public_portfolio_api)
 app.router.add_get("/api/projects/{project_id}/download", public_project_download_api)
 app.router.add_post("/api/orders", create_order_api)
 app.router.add_get("/api/admin/me", admin_dashboard_api)

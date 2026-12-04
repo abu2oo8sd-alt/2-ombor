@@ -21,3 +21,10 @@ DEPLOY:
 Telegram:
 - Telegram does not allow a bot to force-open a Web App on /start without a user tap.
 - /start clears the old reply keyboard and displays one Mini App launch button.
+
+
+YANGI FUNKSIYALAR — 2026-12-04
+1. Admin loyiha yuklashda preview_image (JPG/PNG/WEBP, 8 MB gacha) qo‘shishi mumkin.
+2. “Yakunlangan loyihalar albomiga qo‘shish” belgisi tanlansa, rasm bosh sahifa galereyasida ko‘rinadi.
+3. Galereya raqami loyiha ID raqamidan olinadi (#001, #002...). Mijoz buyurtmada shu raqamni ko‘rsatadi.
+4. Supabase SQL Editor’da SUPABASE_MIGRATION_PORTFOLIO.sql faylini bir marta ishga tushiring. Storage bucket ham shu SQL orqali yaratiladi.
