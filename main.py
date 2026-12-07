@@ -1096,7 +1096,7 @@ async def public_projects_api(request):
     try:
         result = await db(
             supabase.table("projects")
-            .select("id,title,category,description,created_at,download_count,file_format,preview_image_url,is_completed")
+            .select("id,portfolio_number,title,category,description,created_at,download_count,file_format,preview_image_url,is_completed")
             .order("created_at", desc=True).limit(200)
         )
         return web.json_response({"items": result.data or []})
@@ -1109,7 +1109,7 @@ async def public_portfolio_api(request):
     try:
         result = await db(
             supabase.table("projects")
-            .select("id,title,category,description,preview_image_url,is_completed,created_at")
+            .select("id,portfolio_number,title,category,description,preview_image_url,is_completed,created_at")
             .eq("is_completed", True)
             .not_.is_("preview_image_url", "null")
             .order("id", desc=False).limit(100)
@@ -1175,7 +1175,7 @@ async def admin_dashboard_api(request):
 async def admin_projects_api(request):
     await require_mini_admin(request)
     if request.method == "GET":
-        result = await db(supabase.table("projects").select("id,title,category,description,created_at,download_count,file_format,preview_image_url,is_completed").order("created_at", desc=True).limit(100))
+        result = await db(supabase.table("projects").select("id,portfolio_number,title,category,description,created_at,download_count,file_format,preview_image_url,is_completed").order("created_at", desc=True).limit(100))
         return web.json_response({"items": result.data or []})
     if request.method == "POST":
         reader = await request.multipart()
@@ -1346,6 +1346,7 @@ async def mini_app_asset(request):
     allowed_assets = {
         "building.webp", "interior.webp", "infra.webp",
         "structure.webp", "landscape.webp", "materials.webp",
+        "brand-mark.svg", "brand-mark.png", "hero-brand.jpg",
     }
     if filename not in allowed_assets:
         raise web.HTTPNotFound()
