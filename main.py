@@ -7,6 +7,7 @@ import json
 import time
 import uuid
 import mimetypes
+import tempfile
 from pathlib import Path
 from aiohttp import web
 from aiogram import Bot, Dispatcher, F, BaseMiddleware
@@ -1205,15 +1206,35 @@ async def admin_projects_api(request):
         if preview_uploaded and len(preview_uploaded) > 8 * 1024 * 1024:
             return web.json_response({"error": "Rasm hajmi 8 MB dan oshmasin."}, status=400)
         preview_url = None
+       
         if preview_uploaded:
             ext_img = preview_filename.rsplit(".", 1)[-1].lower() if "." in preview_filename else "jpg"
             if ext_img not in {"jpg", "jpeg", "png", "webp"}:
                 return web.json_response({"error": "Rasm formati JPG, PNG yoki WEBP bo‘lishi kerak."}, status=400)
+
             storage_path = f"project-previews/{uuid.uuid4().hex}.{ext_img}"
             mime = mimetypes.guess_type(preview_filename)[0] or "image/jpeg"
-            supabase.storage.from_("project-previews").upload(
-                storage_path, preview_uploaded, file_options={"content-type": mime, "upsert": "true"}
-            )
+
+            temp_preview_path = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="wb", suffix=f".{ext_img}", delete=False
+                ) as temp_preview:
+                    temp_preview.write(bytes(preview_uploaded))
+                    temp_preview_path = temp_preview.name
+
+                supabase.storage.from_("project-previews").upload(
+                    storage_path,
+                    temp_preview_path,
+                    file_options={"content-type": mime, "upsert": "true"}
+                )
+
+                preview_url = supabase.storage.from_("project-previews").get_public_url(storage_path)
+
+            finally:
+                if temp_preview_path and os.path.exists(temp_preview_path):
+                    os.remove(temp_preview_path)
+
             preview_url = supabase.storage.from_("project-previews").get_public_url(storage_path)
         from aiogram.types import BufferedInputFile
         sent = await bot.send_document(CHANNEL_ID, BufferedInputFile(uploaded, filename=filename), caption=f"📐 {title}\n📂 {category}\n{description}")
