@@ -1368,6 +1368,7 @@ async def mini_app_asset(request):
         "building.webp", "interior.webp", "infra.webp",
         "structure.webp", "landscape.webp", "materials.webp",
         "brand-mark.svg", "brand-mark.png", "hero-brand.jpg",
+        "hero-blueprint.webp",
     }
     if filename not in allowed_assets:
         raise web.HTTPNotFound()
