@@ -58,16 +58,16 @@
           <p data-i18n="heroText">Arxitektura, chizmachilik, interyer va 3D vizualizatsiya xizmatlari.</p>
           <button class="primary" data-go="orders" data-i18n="startOrder">YANGI BUYURTMA →</button>
         </div>
-<div class="hero-art" role="img" aria-label="AUTOCAD PROJECTS architecture showcase"></div>
-</div>
+        <div class="hero-art" role="img" aria-label="AUTOCAD PROJECTS — Architecture, Design, 3D"></div>
+      </div>
 
-<section class="portfolio-home" aria-labelledby="portfolioTitle">
-    <div class="section-head">
-        <div><div class="eyebrow">COMPLETED WORKS</div><h2 id="portfolioTitle" data-i18n="completedPortfolio">Yakunlangan loyihalar</h2></div>
-        <span class="muted" data-i18n="portfolioHint">Raqamni tanlab, buyurtma matnida ko‘rsating</span>
-    </div>
-    <div id="portfolioGrid" class="portfolio-grid"><div class="empty" data-i18n="loading">Yuklanmoqda...</div></div>
-</section>
+      <section class="portfolio-home" aria-labelledby="portfolioTitle">
+        <div class="section-head">
+          <div><div class="eyebrow">COMPLETED WORKS</div><h2 id="portfolioTitle" data-i18n="completedPortfolio">Yakunlangan loyihalar</h2></div>
+          <span class="muted" data-i18n="portfolioHint">Namuna raqamini buyurtmada ko‘rsating</span>
+        </div>
+        <div id="portfolioGrid" class="portfolio-grid"><div class="empty" data-i18n="loading">Yuklanmoqda...</div></div>
+      </section>
 
       <div class="section-head">
         <div>
@@ -153,6 +153,13 @@
 </div>
 
 <div id="toast" role="status"></div>
+<div id="galleryModal" class="gallery-modal" aria-hidden="true" role="dialog" aria-label="Loyihalar albomi">
+  <button class="gallery-close" type="button" aria-label="Yopish">×</button>
+  <button class="gallery-nav gallery-prev" type="button" aria-label="Oldingi rasm">‹</button>
+  <figure class="gallery-figure"><img id="galleryImage" alt="Loyiha rasmi"><figcaption id="galleryCaption"></figcaption></figure>
+  <button class="gallery-nav gallery-next" type="button" aria-label="Keyingi rasm">›</button>
+  <div id="galleryCount" class="gallery-count"></div>
+</div>
 <script src="/app/app.js?v=20261208-1"></script>
 </body>
 </html>
